@@ -1,0 +1,983 @@
+﻿<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>ダダサバイバー風 LITE</title>
+  <style>
+    :root {
+      --bg0: #0a0f1d;
+      --bg1: #121e37;
+      --ui: #e9f1ff;
+      --muted: #9ab0da;
+      --line: #4c72c2;
+      --good: #76efb1;
+      --warn: #ffd36a;
+      --bad: #ff8d8d;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Segoe UI", "Yu Gothic UI", Meiryo, sans-serif;
+      background: linear-gradient(150deg, var(--bg0), var(--bg1));
+      color: var(--ui);
+    }
+    #game {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    .hud {
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      top: 10px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 8px 10px;
+      background: linear-gradient(180deg, #ffffff14, #ffffff07);
+      box-shadow: 0 6px 16px #00000060;
+      backdrop-filter: blur(4px);
+      pointer-events: auto;
+    }
+    .title {
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: .04em;
+      margin-bottom: 4px;
+    }
+    .rows { display: grid; gap: 4px; }
+    .row { display: flex; align-items: center; gap: 6px; }
+    .k { font-size: 12px; color: var(--muted); min-width: 36px; }
+    .bar {
+      width: 210px;
+      height: 12px;
+      border: 1px solid #6f90d4;
+      border-radius: 999px;
+      background: #091631;
+      overflow: hidden;
+    }
+    .fill { height: 100%; width: 0%; transition: width .12s; }
+    .hp { background: linear-gradient(90deg, #32e39b, #27bcad); }
+    .xp { background: linear-gradient(90deg, #64beff, #7b82ff); }
+    .stats {
+      margin-top: 6px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .chip {
+      border: 1px solid #6f90d4;
+      border-radius: 999px;
+      padding: 2px 8px;
+      background: #112247;
+      color: #e8f2ff;
+    }
+    #pauseBtn {
+      all: unset;
+      cursor: pointer;
+      border: 1px solid #93b2ef;
+      border-radius: 9px;
+      background: #345ba9;
+      color: #fff;
+      font-weight: 900;
+      padding: 8px 12px;
+    }
+
+    .controls {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 10px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .pad {
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      border: 1px solid #7ea2ef;
+      background: #ffffff10;
+      position: relative;
+      pointer-events: auto;
+    }
+    .stick {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 1px solid #b9cdff;
+      background: #c9d9ff2e;
+      position: absolute;
+      left: 39px;
+      top: 39px;
+    }
+    .btns {
+      display: grid;
+      grid-template-columns: 68px 68px;
+      gap: 8px;
+      pointer-events: auto;
+      align-content: end;
+    }
+    .btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 1px solid #b8ccff;
+      color: #fff;
+      font-weight: 900;
+      font-size: 12px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(180deg, #4f79d8, #3055a7);
+      box-shadow: 0 6px 14px #00000055;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    .btn.skill { background: linear-gradient(180deg, #64cbff, #3f87cc); }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: #00000088;
+      z-index: 10;
+      padding: 12px;
+    }
+    .overlay.show { display: grid; }
+    .card {
+      width: min(700px, 96vw);
+      border: 1px solid #7395de;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #172b52, #101f3d);
+      box-shadow: 0 12px 28px #00000070;
+      padding: 12px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 24px;
+      letter-spacing: .03em;
+    }
+    .pick {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .opt {
+      border: 1px solid #7395de;
+      border-radius: 10px;
+      background: #0f2246;
+      color: #fff;
+      text-align: left;
+      padding: 10px;
+      cursor: pointer;
+      font-weight: 800;
+      min-height: 56px;
+    }
+    .opt small { display: block; color: #bcd1ff; font-weight: 600; margin-top: 2px; }
+
+    @media (max-width: 980px) {
+      .bar { width: 146px; }
+      .stats { gap: 6px; font-size: 12px; }
+      .controls { padding: 8px; }
+      .pad { width: 118px; height: 118px; }
+      .stick { width: 48px; height: 48px; left: 35px; top: 35px; }
+      .btns { grid-template-columns: 62px 62px; gap: 8px; }
+      .btn { width: 62px; height: 62px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div class="hud">
+    <div class="panel">
+      <div class="title">ダダサバイバー風 LITE</div>
+      <div class="rows">
+        <div class="row"><span class="k">HP</span><div class="bar"><div class="fill hp" id="hpFill"></div></div><span id="hpTxt">100/100</span></div>
+        <div class="row"><span class="k">EXP</span><div class="bar"><div class="fill xp" id="xpFill"></div></div><span id="xpTxt">0/50</span></div>
+      </div>
+      <div class="stats">
+        <span class="chip">TIME <b id="timeTxt">00:00</b></span>
+        <span class="chip">LV <b id="lvTxt">1</b></span>
+        <span class="chip">KILL <b id="killTxt">0</b></span>
+        <span class="chip">DPS <b id="dpsTxt">0</b></span>
+      </div>
+    </div>
+    <div class="panel">
+      <button id="pauseBtn">PAUSE</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="pad" id="pad"><div class="stick" id="stick"></div></div>
+    <div class="btns">
+      <div class="btn skill" id="dashBtn">DASH</div>
+      <div class="btn skill" id="novaBtn">NOVA</div>
+    </div>
+  </div>
+
+  <div class="overlay" id="lvlOverlay">
+    <div class="card">
+      <h2>LEVEL UP</h2>
+      <div class="pick" id="pickWrap"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="resultOverlay">
+    <div class="card">
+      <h2 id="resultTitle">GAME OVER</h2>
+      <div id="resultBody" style="margin-bottom:10px;color:#d4e3ff;"></div>
+      <button class="opt" id="restartBtn">RETRY</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var canvas = document.getElementById('game');
+      var ctx = canvas.getContext('2d', { alpha: false });
+      var DPR = Math.min(2, window.devicePixelRatio || 1);
+      var W = 1280, H = 720;
+
+      var dom = {
+        hpFill: document.getElementById('hpFill'),
+        hpTxt: document.getElementById('hpTxt'),
+        xpFill: document.getElementById('xpFill'),
+        xpTxt: document.getElementById('xpTxt'),
+        timeTxt: document.getElementById('timeTxt'),
+        lvTxt: document.getElementById('lvTxt'),
+        killTxt: document.getElementById('killTxt'),
+        dpsTxt: document.getElementById('dpsTxt'),
+        pauseBtn: document.getElementById('pauseBtn'),
+        pad: document.getElementById('pad'),
+        stick: document.getElementById('stick'),
+        dashBtn: document.getElementById('dashBtn'),
+        novaBtn: document.getElementById('novaBtn'),
+        lvlOverlay: document.getElementById('lvlOverlay'),
+        resultOverlay: document.getElementById('resultOverlay'),
+        resultTitle: document.getElementById('resultTitle'),
+        resultBody: document.getElementById('resultBody'),
+        restartBtn: document.getElementById('restartBtn'),
+        pickWrap: document.getElementById('pickWrap')
+      };
+
+      function resize() {
+        var ww = Math.max(360, innerWidth);
+        var wh = Math.max(540, innerHeight);
+        canvas.width = Math.floor(ww * DPR);
+        canvas.height = Math.floor(wh * DPR);
+        canvas.style.width = ww + 'px';
+        canvas.style.height = wh + 'px';
+        W = canvas.width;
+        H = canvas.height;
+      }
+      resize();
+      addEventListener('resize', resize);
+
+      var keys = Object.create(null);
+      var stick = { x: 0, y: 0, id: null, rect: null };
+
+      var player = {
+        x: 0, y: 0,
+        vx: 0, vy: 0,
+        r: 16,
+        hp: 100, hpMax: 100,
+        lv: 1,
+        xp: 0, xpNeed: 36,
+        speed: 260,
+        inv: 0,
+        dir: 0,
+        dashCd: 0,
+        fireCd: 0,
+        fireRate: 0.22,
+        bulletSpeed: 520,
+        bulletDmg: 18,
+        bulletPierce: 0,
+        bulletCount: 1,
+        orbitCount: 0,
+        orbitDmg: 8,
+        magnet: 110,
+        novaCd: 0,
+        novaDmg: 42,
+        novaRadius: 130
+      };
+
+      var state = {
+        t: 0,
+        paused: false,
+        gameOver: false,
+        kills: 0,
+        spawnTimer: 0,
+        spawnRate: 0.55,
+        maxEnemies: 28,
+        dpsAccum: 0,
+        dpsTimer: 0,
+        dpsNow: 0
+      };
+
+      var bullets = [];
+      var enemies = [];
+      var gems = [];
+      var items = [];
+      var particles = [];
+
+      var UPGRADE_POOL = [
+        { id: 'firerate', name: '連射速度アップ', desc: '発射間隔 -12%', apply: function () { player.fireRate = Math.max(0.08, player.fireRate * 0.88); } },
+        { id: 'damage', name: '弾ダメージアップ', desc: '弾ダメージ +6', apply: function () { player.bulletDmg += 6; } },
+        { id: 'speed', name: '移動速度アップ', desc: '移動速度 +12%', apply: function () { player.speed *= 1.12; } },
+        { id: 'maxhp', name: '最大HPアップ', desc: '最大HP +20 (全回復)', apply: function () { player.hpMax += 20; player.hp = player.hpMax; } },
+        { id: 'multi', name: 'マルチショット', desc: '同時発射数 +1', apply: function () { player.bulletCount = Math.min(100, player.bulletCount + 1); } },
+        { id: 'pierce', name: '貫通弾', desc: '弾貫通 +1', apply: function () { player.bulletPierce = Math.min(4, player.bulletPierce + 1); } },
+        { id: 'orbit', name: '回転ブレード', desc: 'ブレード +1', apply: function () { player.orbitCount = Math.min(100, player.orbitCount + 1); } },
+        { id: 'nova', name: 'ノヴァ強化', desc: 'ノヴァ威力+14 / 範囲+12', apply: function () { player.novaDmg += 14; player.novaRadius += 12; } },
+        { id: 'magnet', name: 'マグネット', desc: '経験値吸引範囲 +45', apply: function () { player.magnet += 45; } },
+        { id: 'atkspd2', name: '超連射', desc: '発射間隔 -16%', apply: function () { player.fireRate = Math.max(0.06, player.fireRate * 0.84); } },
+        { id: 'dmg2', name: '超火力', desc: '弾ダメージ +10', apply: function () { player.bulletDmg += 10; } },
+        { id: 'radius', name: 'ノヴァ範囲拡大', desc: 'ノヴァ範囲 +28', apply: function () { player.novaRadius += 28; } }
+      ];
+
+      function reset() {
+        player.x = W * 0.5; player.y = H * 0.5;
+        player.vx = 0; player.vy = 0;
+        player.hpMax = 100; player.hp = 100;
+        player.lv = 1;
+        player.xp = 0; player.xpNeed = 36;
+        player.speed = 260;
+        player.inv = 0;
+        player.dir = 0;
+        player.dashCd = 0;
+        player.fireCd = 0;
+        player.fireRate = 0.22;
+        player.bulletSpeed = 520;
+        player.bulletDmg = 18;
+        player.bulletPierce = 0;
+        player.bulletCount = 1;
+        player.orbitCount = 0;
+        player.orbitDmg = 8;
+        player.magnet = 110;
+        player.novaCd = 0;
+        player.novaDmg = 42;
+        player.novaRadius = 130;
+
+        state.t = 0;
+        state.paused = false;
+        state.gameOver = false;
+        state.kills = 0;
+        state.spawnTimer = 0;
+        state.spawnRate = 0.55;
+        state.maxEnemies = 28;
+        state.dpsAccum = 0;
+        state.dpsTimer = 0;
+        state.dpsNow = 0;
+
+        bullets.length = 0;
+        enemies.length = 0;
+        gems.length = 0;
+        items.length = 0;
+        particles.length = 0;
+        dom.lvlOverlay.classList.remove('show');
+        dom.resultOverlay.classList.remove('show');
+      }
+      reset();
+
+      function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+      function rand(a, b) { return a + Math.random() * (b - a); }
+      function dist2(ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; }
+      function fmtTime(t) {
+        var s = Math.floor(t);
+        var m = Math.floor(s / 60);
+        var r = s % 60;
+        return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+      }
+
+      function nearestEnemy() {
+        var best = null;
+        var bestD = 1e18;
+        for (var i = 0; i < enemies.length; i++) {
+          var e = enemies[i];
+          var d = dist2(player.x, player.y, e.x, e.y);
+          if (d < bestD) { bestD = d; best = e; }
+        }
+        return best;
+      }
+
+      function addParticle(x, y, c, n) {
+        for (var i = 0; i < n; i++) {
+          particles.push({ x: x, y: y, vx: rand(-120, 120), vy: rand(-120, 120), life: rand(0.2, 0.5), c: c, s: rand(2, 4) });
+        }
+      }
+
+      function dropRandomItem(x, y) {
+        var r = Math.random();
+        if (r < 0.45) items.push({ x: x, y: y, type: 'heal', r: 7 });
+        else if (r < 0.78) items.push({ x: x, y: y, type: 'xp', r: 7 });
+        else items.push({ x: x, y: y, type: 'bomb', r: 8 });
+      }
+
+      function spawnEnemy() {
+        var side = (Math.random() * 4) | 0;
+        var x, y;
+        if (side === 0) { x = -26; y = rand(0, H); }
+        else if (side === 1) { x = W + 26; y = rand(0, H); }
+        else if (side === 2) { x = rand(0, W); y = -26; }
+        else { x = rand(0, W); y = H + 26; }
+
+        var p = clamp(state.t / 90, 0, 1.2);
+        var hp = Math.floor(rand(24, 40) * (1 + p));
+        enemies.push({
+          x: x,
+          y: y,
+          vx: 0,
+          vy: 0,
+          r: rand(10, 16),
+          speed: rand(56, 95) * (1 + p * 0.45),
+          hp: hp,
+          hpMax: hp,
+          hit: 0,
+          atkCd: 0
+        });
+      }
+
+      function shoot() {
+        var t = nearestEnemy();
+        if (!t) return;
+
+        var baseAng = Math.atan2(t.y - player.y, t.x - player.x);
+        player.dir = baseAng;
+
+        var count = player.bulletCount;
+        var spread = count <= 1 ? 0 : 0.24;
+        for (var i = 0; i < count; i++) {
+          var k = count <= 1 ? 0 : (i / (count - 1) - 0.5);
+          var a = baseAng + k * spread;
+          bullets.push({
+            x: player.x,
+            y: player.y,
+            vx: Math.cos(a) * player.bulletSpeed,
+            vy: Math.sin(a) * player.bulletSpeed,
+            r: 4,
+            dmg: player.bulletDmg,
+            pierce: player.bulletPierce,
+            life: 1.2
+          });
+        }
+      }
+
+      function useDash() {
+        if (player.dashCd > 0 || state.paused || state.gameOver) return;
+        var mx = ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) + stick.x;
+        var my = ((keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0)) + stick.y;
+        var len = Math.hypot(mx, my);
+        if (len < 0.01) return;
+        player.vx += (mx / len) * 450;
+        player.vy += (my / len) * 450;
+        player.inv = 0.25;
+        player.dashCd = 1.2;
+        addParticle(player.x, player.y, '#b7ccff', 16);
+      }
+
+      function useNova() {
+        if (player.novaCd > 0 || state.paused || state.gameOver) return;
+        player.novaCd = 5.0;
+        addParticle(player.x, player.y, '#7fd8ff', 28);
+
+        var rr = player.novaRadius * player.novaRadius;
+        for (var i = enemies.length - 1; i >= 0; i--) {
+          var e = enemies[i];
+          if (dist2(player.x, player.y, e.x, e.y) <= rr) {
+            e.hp -= player.novaDmg;
+            e.hit = 0.15;
+            var a = Math.atan2(e.y - player.y, e.x - player.x);
+            e.vx += Math.cos(a) * 220;
+            e.vy += Math.sin(a) * 220;
+            state.dpsAccum += player.novaDmg;
+            if (e.hp <= 0) {
+              state.kills += 1;
+              gems.push({ x: e.x, y: e.y, v: 10 + Math.floor(rand(0, 9)), r: 5 });
+              if (Math.random() < 0.18) dropRandomItem(e.x, e.y);
+              enemies.splice(i, 1);
+            }
+          }
+        }
+      }
+
+      function gainXp(v) {
+        player.xp += v;
+        while (player.xp >= player.xpNeed) {
+          player.xp -= player.xpNeed;
+          player.lv += 1;
+          player.xpNeed = Math.floor(player.xpNeed * 1.18 + 12);
+          openLevelUp();
+        }
+      }
+
+      function openLevelUp() {
+        state.paused = true;
+        dom.lvlOverlay.classList.add('show');
+        dom.pickWrap.innerHTML = '';
+
+        var picks = [];
+        var pool = UPGRADE_POOL.slice();
+        for (var i = 0; i < 3 && pool.length > 0; i++) {
+          var idx = Math.floor(Math.random() * pool.length);
+          picks.push(pool.splice(idx, 1)[0]);
+        }
+
+        picks.forEach(function (u) {
+          var b = document.createElement('button');
+          b.className = 'opt';
+          b.innerHTML = u.name + '<small>' + u.desc + '</small>';
+          b.addEventListener('click', function () {
+            u.apply();
+            player.hp = Math.min(player.hpMax, player.hp + 10);
+            dom.lvlOverlay.classList.remove('show');
+            state.paused = false;
+          });
+          dom.pickWrap.appendChild(b);
+        });
+      }
+
+      function gameOver() {
+        state.gameOver = true;
+        state.paused = true;
+        dom.resultTitle.textContent = 'GAME OVER';
+        dom.resultBody.textContent = 'TIME ' + fmtTime(state.t) + '  /  KILL ' + state.kills + '  /  LV ' + player.lv;
+        dom.resultOverlay.classList.add('show');
+      }
+
+      function update(dt) {
+        if (state.paused || state.gameOver) return;
+
+        state.t += dt;
+        state.spawnTimer -= dt;
+        player.inv = Math.max(0, player.inv - dt);
+        player.fireCd = Math.max(0, player.fireCd - dt);
+        player.dashCd = Math.max(0, player.dashCd - dt);
+        player.novaCd = Math.max(0, player.novaCd - dt);
+
+        var lvBoost = Math.max(0, player.lv - 1);
+        state.spawnRate = Math.max(0.035, 0.5 - Math.min(0.44, state.t / 120) - lvBoost * 0.016);
+        state.maxEnemies = Math.min(1000, 42 + Math.floor(state.t * 1.25) + lvBoost * 14);
+
+        var mx = ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) + stick.x;
+        var my = ((keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0)) + stick.y;
+        var len = Math.hypot(mx, my);
+        if (len > 1) { mx /= len; my /= len; }
+
+        player.vx += mx * player.speed * dt * 4.5;
+        player.vy += my * player.speed * dt * 4.5;
+        player.vx *= Math.pow(0.001, dt);
+        player.vy *= Math.pow(0.001, dt);
+        player.x += player.vx * dt;
+        player.y += player.vy * dt;
+        player.x = clamp(player.x, 20, W - 20);
+        player.y = clamp(player.y, 20, H - 20);
+
+        if (player.fireCd <= 0) {
+          player.fireCd = player.fireRate;
+          shoot();
+        }
+
+        if (state.spawnTimer <= 0 && enemies.length < state.maxEnemies) {
+          state.spawnTimer = state.spawnRate;
+          spawnEnemy();
+        }
+
+        for (var i = bullets.length - 1; i >= 0; i--) {
+          var b = bullets[i];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.life -= dt;
+          if (b.life <= 0 || b.x < -30 || b.y < -30 || b.x > W + 30 || b.y > H + 30) {
+            bullets.splice(i, 1);
+            continue;
+          }
+
+          for (var j = enemies.length - 1; j >= 0; j--) {
+            var e = enemies[j];
+            var rr = (b.r + e.r) * (b.r + e.r);
+            if (dist2(b.x, b.y, e.x, e.y) <= rr) {
+              e.hp -= b.dmg;
+              e.hit = 0.1;
+              state.dpsAccum += b.dmg;
+              var a = Math.atan2(e.y - player.y, e.x - player.x);
+              e.vx += Math.cos(a) * 140;
+              e.vy += Math.sin(a) * 140;
+              if (e.hp <= 0) {
+                state.kills += 1;
+                gems.push({ x: e.x, y: e.y, v: 10 + Math.floor(rand(0, 9)), r: 5 });
+                if (Math.random() < 0.18) dropRandomItem(e.x, e.y);
+                addParticle(e.x, e.y, '#ffd36a', 10);
+                enemies.splice(j, 1);
+              }
+              if (b.pierce > 0) b.pierce -= 1;
+              else { bullets.splice(i, 1); }
+              break;
+            }
+          }
+        }
+
+        for (var eIdx = enemies.length - 1; eIdx >= 0; eIdx--) {
+          var en = enemies[eIdx];
+          var dx = player.x - en.x;
+          var dy = player.y - en.y;
+          var d = Math.hypot(dx, dy) || 1;
+          en.vx += (dx / d) * en.speed * dt * 3.1;
+          en.vy += (dy / d) * en.speed * dt * 3.1;
+          en.vx *= Math.pow(0.01, dt);
+          en.vy *= Math.pow(0.01, dt);
+          en.x += en.vx * dt;
+          en.y += en.vy * dt;
+          en.hit = Math.max(0, en.hit - dt);
+          en.atkCd = Math.max(0, en.atkCd - dt);
+
+          if (d < player.r + en.r + 2 && en.atkCd <= 0) {
+            en.atkCd = 0.45;
+            if (player.inv <= 0) {
+              player.hp -= 7;
+              player.inv = 0.2;
+              addParticle(player.x, player.y, '#ff8d8d', 12);
+              if (player.hp <= 0) {
+                player.hp = 0;
+                gameOver();
+                break;
+              }
+            }
+          }
+        }
+
+        for (var g = gems.length - 1; g >= 0; g--) {
+          var gm = gems[g];
+          var ddx = player.x - gm.x;
+          var ddy = player.y - gm.y;
+          var dd = Math.hypot(ddx, ddy) || 1;
+          if (dd < player.magnet) {
+            gm.x += (ddx / dd) * dt * (190 + (player.magnet - dd) * 2.4);
+            gm.y += (ddy / dd) * dt * (190 + (player.magnet - dd) * 2.4);
+          }
+          if (dd < player.r + gm.r + 3) {
+            gainXp(gm.v);
+            gems.splice(g, 1);
+          }
+        }
+
+        if (player.orbitCount > 0) {
+          for (var o = 0; o < player.orbitCount; o++) {
+            var ang = state.t * 3.5 + o * (Math.PI * 2 / player.orbitCount);
+            var ox = player.x + Math.cos(ang) * 46;
+            var oy = player.y + Math.sin(ang) * 46;
+            for (var ee = enemies.length - 1; ee >= 0; ee--) {
+              var et = enemies[ee];
+              if (dist2(ox, oy, et.x, et.y) <= (10 + et.r) * (10 + et.r)) {
+                et.hp -= player.orbitDmg * dt * 7;
+                et.hit = 0.04;
+                state.dpsAccum += player.orbitDmg * dt * 7;
+                if (et.hp <= 0) {
+                  state.kills += 1;
+                  gems.push({ x: et.x, y: et.y, v: 10 + Math.floor(rand(0, 9)), r: 5 });
+                  if (Math.random() < 0.18) dropRandomItem(et.x, et.y);
+                  enemies.splice(ee, 1);
+                }
+              }
+            }
+          }
+        }
+
+        for (var it = items.length - 1; it >= 0; it--) {
+          var item = items[it];
+          var id2 = dist2(player.x, player.y, item.x, item.y);
+          var pull = player.magnet * 0.8;
+          if (id2 < pull * pull) {
+            var dx2 = player.x - item.x;
+            var dy2 = player.y - item.y;
+            var dd2 = Math.hypot(dx2, dy2) || 1;
+            item.x += (dx2 / dd2) * dt * 210;
+            item.y += (dy2 / dd2) * dt * 210;
+          }
+          if (id2 < (player.r + item.r + 4) * (player.r + item.r + 4)) {
+            if (item.type === 'heal') {
+              player.hp = Math.min(player.hpMax, player.hp + Math.floor(player.hpMax * 0.25));
+              addParticle(player.x, player.y, '#76efb1', 14);
+            } else if (item.type === 'xp') {
+              gainXp(Math.floor(player.xpNeed * 0.22));
+              addParticle(player.x, player.y, '#72b7ff', 14);
+            } else if (item.type === 'bomb') {
+              for (var bi = enemies.length - 1; bi >= 0; bi--) {
+                enemies[bi].hp -= (player.novaDmg * 0.7);
+                if (enemies[bi].hp <= 0) {
+                  state.kills += 1;
+                  gems.push({ x: enemies[bi].x, y: enemies[bi].y, v: 10 + Math.floor(rand(0, 9)), r: 5 });
+                  enemies.splice(bi, 1);
+                }
+              }
+              addParticle(player.x, player.y, '#ffd36a', 20);
+            }
+            items.splice(it, 1);
+          }
+        }
+
+        for (var p = particles.length - 1; p >= 0; p--) {
+          var pa = particles[p];
+          pa.x += pa.vx * dt;
+          pa.y += pa.vy * dt;
+          pa.vx *= Math.pow(0.04, dt);
+          pa.vy *= Math.pow(0.04, dt);
+          pa.life -= dt;
+          if (pa.life <= 0) particles.splice(p, 1);
+        }
+
+        state.dpsTimer += dt;
+        if (state.dpsTimer >= 0.5) {
+          state.dpsNow = Math.floor(state.dpsAccum / state.dpsTimer);
+          state.dpsAccum = 0;
+          state.dpsTimer = 0;
+        }
+      }
+
+      function drawBg() {
+        ctx.fillStyle = '#0a1020';
+        ctx.fillRect(0, 0, W, H);
+
+        var grad = ctx.createRadialGradient(W * 0.5, H * 0.45, 40, W * 0.5, H * 0.45, Math.max(W, H) * 0.7);
+        grad.addColorStop(0, '#1a2d52');
+        grad.addColorStop(1, '#0a1020');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        var cell = 42 * DPR;
+        ctx.strokeStyle = '#9fc2ff13';
+        ctx.lineWidth = Math.max(1, DPR * 0.8);
+        var ox = -((state.t * 42 * DPR) % cell);
+        var oy = -((state.t * 36 * DPR) % cell);
+        for (var x = ox; x < W + cell; x += cell) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (var y = oy; y < H + cell; y += cell) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+      }
+
+      function draw() {
+        drawBg();
+
+        // gems
+        for (var g = 0; g < gems.length; g++) {
+          var gm = gems[g];
+          ctx.beginPath();
+          ctx.arc(gm.x, gm.y, gm.r, 0, Math.PI * 2);
+          ctx.fillStyle = '#72b7ff';
+          ctx.fill();
+          ctx.strokeStyle = '#d9ebff';
+          ctx.lineWidth = 1.2 * DPR;
+          ctx.stroke();
+        }
+
+        // items
+        for (var it = 0; it < items.length; it++) {
+          var item = items[it];
+          ctx.beginPath();
+          ctx.arc(item.x, item.y, item.r, 0, Math.PI * 2);
+          ctx.fillStyle = item.type === 'heal' ? '#5ce39f' : item.type === 'xp' ? '#73b9ff' : '#ffd36a';
+          ctx.fill();
+          ctx.strokeStyle = '#eaf2ff';
+          ctx.lineWidth = 1.4 * DPR;
+          ctx.stroke();
+        }
+
+        // bullets
+        for (var i = 0; i < bullets.length; i++) {
+          var b = bullets[i];
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffd36a';
+          ctx.fill();
+        }
+
+        // orbit blades
+        if (player.orbitCount > 0) {
+          for (var o = 0; o < player.orbitCount; o++) {
+            var ang = state.t * 3.5 + o * (Math.PI * 2 / player.orbitCount);
+            var ox = player.x + Math.cos(ang) * 46;
+            var oy = player.y + Math.sin(ang) * 46;
+            ctx.save();
+            ctx.translate(ox, oy);
+            ctx.rotate(ang + 0.8);
+            ctx.fillStyle = '#b8d2ff';
+            ctx.beginPath();
+            ctx.moveTo(10, 0);
+            ctx.lineTo(-8, -5);
+            ctx.lineTo(-8, 5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // enemies
+        for (var e = 0; e < enemies.length; e++) {
+          var en = enemies[e];
+          ctx.beginPath();
+          ctx.arc(en.x, en.y, en.r, 0, Math.PI * 2);
+          ctx.fillStyle = en.hit > 0 ? '#ff9aa8' : '#8a41d6';
+          ctx.fill();
+          ctx.strokeStyle = '#d7c4ff';
+          ctx.lineWidth = 1.6 * DPR;
+          ctx.stroke();
+
+          var bw = en.r * 2;
+          ctx.fillStyle = '#0b1328';
+          ctx.fillRect(en.x - bw * 0.5, en.y - en.r - 10, bw, 4);
+          ctx.fillStyle = '#ff8ca5';
+          ctx.fillRect(en.x - bw * 0.5, en.y - en.r - 10, bw * (en.hp / en.hpMax), 4);
+        }
+
+        // player
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.r + 6, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(113,178,255,0.2)';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+        ctx.fillStyle = player.inv > 0 ? '#ffb2b2' : '#6fa9ff';
+        ctx.fill();
+        ctx.strokeStyle = '#e8f2ff';
+        ctx.lineWidth = 2 * DPR;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(player.x, player.y);
+        ctx.lineTo(player.x + Math.cos(player.dir) * 20, player.y + Math.sin(player.dir) * 20);
+        ctx.strokeStyle = '#ffffffcc';
+        ctx.lineWidth = 2 * DPR;
+        ctx.stroke();
+
+        // particles
+        for (var p = 0; p < particles.length; p++) {
+          var pa = particles[p];
+          ctx.globalAlpha = clamp(pa.life * 2.5, 0, 1);
+          ctx.fillStyle = pa.c;
+          ctx.fillRect(pa.x, pa.y, pa.s, pa.s);
+        }
+        ctx.globalAlpha = 1;
+
+        // nova ring visual
+        if (player.novaCd > 4.85) {
+          var alpha = 1 - (5.0 - player.novaCd) * 5;
+          ctx.beginPath();
+          ctx.arc(player.x, player.y, player.novaRadius, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(127,216,255,' + clamp(alpha, 0, 1).toFixed(2) + ')';
+          ctx.lineWidth = 6 * DPR;
+          ctx.stroke();
+        }
+      }
+
+      function renderHud() {
+        dom.hpFill.style.width = (player.hp / player.hpMax * 100).toFixed(1) + '%';
+        dom.hpTxt.textContent = Math.ceil(player.hp) + '/' + player.hpMax;
+        dom.xpFill.style.width = (player.xp / player.xpNeed * 100).toFixed(1) + '%';
+        dom.xpTxt.textContent = player.xp + '/' + player.xpNeed;
+        dom.timeTxt.textContent = fmtTime(state.t);
+        dom.lvTxt.textContent = String(player.lv);
+        dom.killTxt.textContent = String(state.kills);
+        dom.dpsTxt.textContent = String(state.dpsNow);
+        dom.dashBtn.textContent = player.dashCd > 0 ? ('D ' + player.dashCd.toFixed(1)) : 'DASH';
+        dom.novaBtn.textContent = player.novaCd > 0 ? ('N ' + player.novaCd.toFixed(1)) : 'NOVA';
+        dom.pauseBtn.textContent = state.paused ? 'RESUME' : 'PAUSE';
+      }
+
+      var last = performance.now();
+      var acc = 0;
+      var step = 1 / 120;
+
+      function loop(now) {
+        var dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        acc += dt;
+        while (acc >= step) {
+          update(step);
+          acc -= step;
+        }
+        draw();
+        renderHud();
+        requestAnimationFrame(loop);
+      }
+
+      addEventListener('keydown', function (e) {
+        keys[e.code] = true;
+        if (e.code === 'Space') useDash();
+        if (e.code === 'KeyF') useNova();
+      });
+      addEventListener('keyup', function (e) { keys[e.code] = false; });
+
+      dom.pauseBtn.addEventListener('click', function () {
+        if (state.gameOver) return;
+        state.paused = !state.paused;
+      });
+      dom.restartBtn.addEventListener('click', function () { reset(); });
+      dom.dashBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); useDash(); });
+      dom.novaBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); useNova(); });
+
+      // mobile stick
+      function clearStick() {
+        stick.x = 0; stick.y = 0;
+        dom.stick.style.left = (dom.pad.clientWidth * 0.5 - 27) + 'px';
+        dom.stick.style.top = (dom.pad.clientHeight * 0.5 - 27) + 'px';
+      }
+      function updStick(cx, cy) {
+        if (!stick.rect) stick.rect = dom.pad.getBoundingClientRect();
+        var mx = stick.rect.left + stick.rect.width * 0.5;
+        var my = stick.rect.top + stick.rect.height * 0.5;
+        var dx = cx - mx;
+        var dy = cy - my;
+        var r = stick.rect.width * 0.36;
+        var len = Math.hypot(dx, dy);
+        if (len > r) { dx = dx / len * r; dy = dy / len * r; }
+        stick.x = dx / r;
+        stick.y = dy / r;
+        dom.stick.style.left = (stick.rect.width * 0.5 - 27 + dx) + 'px';
+        dom.stick.style.top = (stick.rect.height * 0.5 - 27 + dy) + 'px';
+      }
+
+      dom.pad.addEventListener('pointerdown', function (e) {
+        stick.rect = dom.pad.getBoundingClientRect();
+        stick.id = e.pointerId;
+        dom.pad.setPointerCapture(e.pointerId);
+        updStick(e.clientX, e.clientY);
+      });
+      dom.pad.addEventListener('pointermove', function (e) {
+        if (e.pointerId !== stick.id) return;
+        updStick(e.clientX, e.clientY);
+      });
+      dom.pad.addEventListener('pointerup', function (e) {
+        if (e.pointerId !== stick.id) return;
+        stick.id = null;
+        clearStick();
+      });
+      dom.pad.addEventListener('pointercancel', function () {
+        stick.id = null;
+        clearStick();
+      });
+
+      clearStick();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
